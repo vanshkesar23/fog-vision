@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="description" content="Fog Vision — a camera contrast enhancer for foggy, low-visibility scenes. Enhances contrast only; it cannot see through fog.">
+<title>Fog Vision — Vansh Kesar</title>
+<style>
+  :root{
+    --bg:#0a0a0b; --panel:#131315; --panel-2:#1a1a1d; --line:#26262a;
+    --text:#f2f2f3; --muted:#9c9ca3; --accent:#e5484d; --accent-dim:#3a1d1f;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex;flex-direction:column;height:100dvh;overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  button:focus-visible,input:focus-visible,label:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:12px 16px;border-bottom:1px solid var(--line);flex:0 0 auto;
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .brand h1{font-size:17px;font-weight:650;letter-spacing:.2px;white-space:nowrap}
+  .brand h1 span{color:var(--accent)}
+  .brand p{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .header-actions{display:flex;gap:8px;flex:0 0 auto}
+  .icon-btn{
+    min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--panel);font-size:13px;font-weight:550;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .icon-btn:active{background:var(--panel-2)}
+
+  /* ---------- stage ---------- */
+  .stage-wrap{flex:1 1 auto;min-height:0;display:flex;background:#000;position:relative}
+  .stage{position:relative;flex:1;min-height:0;overflow:hidden}
+  .stage video,.stage img,.stage canvas{
+    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;
+    background:#000;
+  }
+  .stage .active-media{display:block}
+  .stage-tag{
+    position:absolute;top:12px;left:12px;z-index:3;
+    background:rgba(10,10,11,.72);border:1px solid rgba(255,255,255,.14);
+    color:#fff;font-size:12px;font-weight:600;letter-spacing:.4px;
+    padding:6px 10px;border-radius:999px;pointer-events:none;
+  }
+  .stage-tag.original{border-color:var(--accent);color:#ffb3b6}
+  .stage-msg{
+    position:absolute;inset:auto 12px 12px 12px;z-index:3;display:none;
+    background:rgba(19,19,21,.94);border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px 14px;font-size:13.5px;line-height:1.5;color:var(--text);
+  }
+  .stage-msg.show{display:block}
+  .stage-msg strong{display:block;margin-bottom:2px;font-size:14px}
+  .stage-msg span{color:var(--muted)}
+
+  /* ---------- controls ---------- */
+  .controls{
+    flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);
+    padding:14px 16px calc(12px + env(safe-area-inset-bottom));
+    overflow-y:auto;max-height:52dvh;
+  }
+  .controls-inner{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .row-label{font-size:11px;font-weight:650;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+
+  .source-row{display:flex;gap:8px;flex-wrap:wrap}
+  .source-btn{
+    flex:1 1 0;min-height:48px;border:1px solid var(--line);border-radius:12px;
+    background:var(--panel-2);font-size:14px;font-weight:600;padding:0 10px;
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;
+  }
+  .source-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-dim);color:#ffd7d9}
+  .source-btn:disabled{opacity:.45;cursor:not-allowed}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+  .dot.live{background:var(--accent)}
+
+  .modes{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .modes::-webkit-scrollbar{display:none}
+  .mode-btn{
+    flex:1 0 auto;min-height:48px;padding:0 16px;border:1px solid var(--line);
+    border-radius:999px;background:var(--panel-2);font-size:14px;font-weight:600;white-space:nowrap;
+  }
+  .mode-btn[aria-pressed="true"]{background:var(--text);color:#0a0a0b;border-color:var(--text)}
+
+  .sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+  @media (max-width:560px){.sliders{grid-template-columns:1fr}}
+  .slider-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+  .slider-head label{font-size:13.5px;font-weight:600}
+  .slider-head output{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type="range"]{
+    -webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#333338}
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;
+    background:var(--text);border:none;margin-top:-11px;
+  }
+  input[type="range"]::-moz-range-track{height:4px;border-radius:2px;background:#333338}
+  input[type="range"]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--text);border:none}
+
+  .actions{display:flex;gap:8px}
+  .compare-btn{
+    flex:1;min-height:52px;border-radius:12px;background:var(--text);color:#0a0a0b;
+    font-size:15px;font-weight:650;user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  .compare-btn.holding{background:var(--accent);color:#fff}
+  .reset-btn{
+    min-height:52px;padding:0 18px;border:1px solid var(--line);border-radius:12px;
+    background:var(--panel-2);font-size:14px;font-weight:600;
+  }
+
+  .safety{
+    font-size:12.5px;line-height:1.55;color:var(--muted);
+    border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel-2);
+  }
+  .safety strong{color:var(--text)}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding-bottom:2px}
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  @media (min-width:900px){
+    .controls{max-height:none}
+    .sliders{grid-template-columns:repeat(4,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<!-- Sharpening filter (convolution). Kernel is updated from the Sharpness slider. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="sharpen-filter" color-interpolation-filters="sRGB">
+    <feConvolveMatrix id="sharpen-kernel" order="3" preserveAlpha="true"
+      kernelMatrix="0 0 0 0 1 0 0 0 0"></feConvolveMatrix>
+  </filter>
+</svg>
+
+<header>
+  <div class="brand">
+    <h1>Fog <span>Vision</span></h1>
+    <p>Contrast enhancer for low visibility</p>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="fullscreen-btn" type="button" aria-label="Toggle fullscreen">Fullscreen</button>
+  </div>
+</header>
+
+<main class="stage-wrap">
+  <div class="stage" id="stage">
+    <canvas id="demo-canvas" width="1280" height="720" aria-label="Drawn demo scene of a foggy road at night"></canvas>
+    <video id="camera-video" playsinline muted aria-label="Live camera feed with filter applied"></video>
+    <img id="upload-img" alt="Your uploaded image with filter applied">
+    <video id="upload-video" playsinline muted loop controls aria-label="Your uploaded video with filter applied"></video>
+    <div class="stage-tag" id="stage-tag">Demo scene</div>
+    <div class="stage-msg" id="stage-msg" role="status"></div>
+  </div>
+</main>
+
+<section class="controls" aria-label="Controls">
+  <div class="controls-inner">
+
+    <div>
+      <div class="row-label" id="source-label">Source</div>
+      <div class="source-row" role="group" aria-labelledby="source-label">
+        <button class="source-btn" id="src-demo" type="button" aria-pressed="true">Demo scene</button>
+        <button class="source-btn" id="src-camera" type="button" aria-pressed="false"><span class="dot" id="camera-dot"></span><span id="camera-btn-text">Start camera</span></button>
+        <button class="source-btn" id="src-upload" type="button" aria-pressed="false">Upload photo / video</button>
+        <input class="visually-hidden" type="file" id="file-input" accept="image/*,video/*" aria-label="Upload an image or video to test the filters">
+      </div>
+    </div>
+
+    <div>
+      <div class="row-label" id="mode-label">Mode</div>
+      <div class="modes" role="group" aria-labelledby="mode-label" id="modes"></div>
+    </div>
+
+    <div>
+      <div class="row-label">Fine tune</div>
+      <div class="sliders">
+        <div>
+          <div class="slider-head"><label for="contrast">Contrast</label><output id="contrast-out" for="contrast"></output></div>
+          <input type="range" id="contrast" min="50" max="250" step="1" value="100">
+        </div>
+        <div>
+          <div class="slider-head"><label for="brightness">Brightness</label><output id="brightness-out" for="brightness"></output></div>
+          <input type="range" id="brightness" min="40" max="180" step="1" value="100">
+        </div>
+        <div>
+          <div class="slider-head"><label for="saturation">Saturation</label><output id="saturation-out" for="saturation"></output></div>
+          <input type="range" id="saturation" min="0" max="220" step="1" value="100">
+        </div>
+        <div>
+          <div class="slider-head"><label for="sharpness">Sharpness</label><output id="sharpness-out" for="sharpness"></output></div>
+          <input type="range" id="sharpness" min="0" max="100" step="1" value="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="compare-btn" id="compare-btn" type="button" aria-pressed="false">Hold to see original</button>
+      <button class="reset-btn" id="reset-btn" type="button">Reset</button>
+    </div>
+
+    <p class="safety"><strong>Honest note:</strong> this enhances contrast only — it cannot see through fog or reveal anything the camera cannot already see. <strong>Do not use while driving.</strong> Test it indoors, as a passenger, or with an uploaded photo.</p>
+
+    <footer>Built by Vansh Kesar</footer>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- presets ---------------- */
+  // Values are slider values: contrast/brightness/saturation in %, sharpness 0-100.
+  var PRESETS = [
+    { id:"normal",  name:"Normal",      contrast:100, brightness:100, saturation:100, sharpness:0  },
+    { id:"light",   name:"Light Fog",   contrast:140, brightness:94,  saturation:115, sharpness:25 },
+    { id:"dense",   name:"Dense Fog",   contrast:185, brightness:86,  saturation:125, sharpness:45 },
+    { id:"lane",    name:"Lane Assist", contrast:210, brightness:90,  saturation:70,  sharpness:80 },
+    { id:"night",   name:"Night Boost", contrast:150, brightness:132, saturation:110, sharpness:35 }
+  ];
+
+  /* ---------------- elements ---------------- */
+  function $(id){ return document.getElementById(id); }
+  var stageTag = $("stage-tag"), stageMsg = $("stage-msg");
+  var media = {
+    demo:   $("demo-canvas"),
+    camera: $("camera-video"),
+    image:  $("upload-img"),
+    video:  $("upload-video")
+  };
+  var sliders = {
+    contrast:   $("contrast"),
+    brightness: $("brightness"),
+    saturation: $("saturation"),
+    sharpness:  $("sharpness")
+  };
+  var outputs = {
+    contrast:   $("contrast-out"),
+    brightness: $("brightness-out"),
+    saturation: $("saturation-out"),
+    sharpness:  $("sharpness-out")
+  };
+  var kernel = $("sharpen-kernel");
+  var compareBtn = $("compare-btn");
+
+  var state = {
+    source: "demo",          // demo | camera | image | video
+    mode: "dense",
+    comparing: false,
+    stream: null,
+    objectUrl: null
+  };
+
+  /* ---------------- demo scene (drawn, no external image) ---------------- */
+  function drawDemoScene(){
+    var c = media.demo, ctx = c.getContext("2d");
+    var W = c.width, H = c.height;
+    var horizon = H * 0.52, cx = W / 2;
+
+    // Night sky
+    var sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, "#1b1e26"); sky.addColorStop(1, "#3a3f4a");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon);
+
+    // Distant glow of town lights
+    for (var i = 0; i < 26; i++){
+      var lx = (i / 25) * W + Math.sin(i * 7.3) * 18;
+      var ly = horizon - 6 - (Math.abs(Math.sin(i * 3.1)) * 26);
+      var g = ctx.createRadialGradient(lx, ly, 0, lx, ly, 34);
+      g.addColorStop(0, "rgba(255,196,110,0.55)");
+      g.addColorStop(1, "rgba(255,196,110,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(lx, ly, 34, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Ground / road
+    ctx.fillStyle = "#23252b"; ctx.fillRect(0, horizon, W, H - horizon);
+    var roadHalfBottom = W * 0.46, roadHalfTop = W * 0.055;
+    ctx.beginPath();
+    ctx.moveTo(cx - roadHalfTop, horizon);
+    ctx.lineTo(cx + roadHalfTop, horizon);
+    ctx.lineTo(cx + roadHalfBottom, H);
+    ctx.lineTo(cx - roadHalfBottom, H);
+    ctx.closePath();
+    ctx.fillStyle = "#2e3036"; ctx.fill();
+
+    // Edge lines
+    ctx.strokeStyle = "rgba(235,235,230,0.85)";
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(cx - roadHalfTop, horizon); ctx.lineTo(cx - roadHalfBottom + 26, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + roadHalfTop, horizon); ctx.lineTo(cx + roadHalfBottom - 26, H); ctx.stroke();
+
+    // Centre dashes (perspective: bigger and longer near the bottom)
+    ctx.fillStyle = "rgba(245,220,140,0.92)";
+    for (var d = 0; d < 7; d++){
+      var t = d / 7;                       // 0 = far, 1 = near
+      var y = horizon + Math.pow(t, 1.7) * (H - horizon);
+      var dashH = 4 + Math.pow(t, 1.7) * 64;
+      var dashW = 2 + t * 13;
+      ctx.fillRect(cx - dashW / 2, y, dashW, dashH);
+    }
+
+    // Reflector posts along both edges
+    for (var p = 0; p < 6; p++){
+      var pt = p / 6;
+      var py = horizon + Math.pow(pt, 1.6) * (H - horizon - 30);
+      var spread = roadHalfTop + Math.pow(pt, 1.6) * (roadHalfBottom - roadHalfTop) + 34;
+      var postH = 6 + pt * 58, postW = 2 + pt * 7;
+      [-1, 1].forEach(function(side){
+        var px = cx + side * spread;
+        ctx.fillStyle = "#15161a";
+        ctx.fillRect(px - postW / 2, py - postH, postW, postH);
+        ctx.fillStyle = side < 0 ? "#e5484d" : "#f2f2f3";
+        ctx.beginPath(); ctx.arc(px, py - postH, 2 + pt * 6, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // Oncoming headlights, far away
+    var hx = cx - W * 0.085, hy = horizon + 14;
+    [-16, 16].forEach(function(off){
+      var hg = ctx.createRadialGradient(hx + off, hy, 0, hx + off, hy, 66);
+      hg.addColorStop(0, "rgba(255,244,205,0.95)");
+      hg.addColorStop(0.25, "rgba(255,230,170,0.45)");
+      hg.addColorStop(1, "rgba(255,230,170,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(hx + off, hy, 66, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Trees / silhouettes at the sides
+    ctx.fillStyle = "#191b20";
+    [[70, 150], [170, 210], [W - 90, 170], [W - 200, 230]].forEach(function(tree){
+      var tx = tree[0], th = tree[1];
+      ctx.beginPath();
+      ctx.moveTo(tx, horizon + 6);
+      ctx.lineTo(tx + th * 0.22, horizon - th);
+      ctx.lineTo(tx + th * 0.44, horizon + 6);
+      ctx.closePath(); ctx.fill();
+    });
+
+    // The fog itself: a pale veil, thicker near the horizon.
+    var fog = ctx.createLinearGradient(0, 0, 0, H);
+    fog.addColorStop(0,    "rgba(196,202,212,0.42)");
+    fog.addColorStop(0.45, "rgba(205,211,220,0.62)");
+    fog.addColorStop(0.58, "rgba(200,206,216,0.55)");
+    fog.addColorStop(1,    "rgba(190,196,208,0.30)");
+    ctx.fillStyle = fog; ctx.fillRect(0, 0, W, H);
+
+    // Soft fog banks
+    for (var b = 0; b < 9; b++){
+      var bx = (b * 173) % W, by = H * 0.34 + (b % 4) * H * 0.13;
+      var bg = ctx.createRadialGradient(bx, by, 0, bx, by, 300);
+      bg.addColorStop(0, "rgba(215,220,230,0.20)");
+      bg.addColorStop(1, "rgba(215,220,230,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(bx, by, 300, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  /* ---------------- filter application ---------------- */
+  function currentValues(){
+    return {
+      contrast:   Number(sliders.contrast.value),
+      brightness: Number(sliders.brightness.value),
+      saturation: Number(sliders.saturation.value),
+      sharpness:  Number(sliders.sharpness.value)
+    };
+  }
+
+  function filterString(v){
+    var parts = [
+      "contrast(" + (v.contrast / 100) + ")",
+      "brightness(" + (v.brightness / 100) + ")",
+      "saturate(" + (v.saturation / 100) + ")"
+    ];
+    if (v.sharpness > 0) parts.push("url(#sharpen-filter)");
+    return parts.join(" ");
+  }
+
+  function updateKernel(sharpness){
+    // Classic sharpen kernel; a = strength. Centre = 1 + 4a keeps overall brightness.
+    var a = (sharpness / 100) * 0.9;
+    kernel.setAttribute("kernelMatrix",
+      "0 " + (-a) + " 0 " + (-a) + " " + (1 + 4 * a) + " " + (-a) + " 0 " + (-a) + " 0");
+  }
+
+  function activeMediaEl(){ return media[state.source]; }
+
+  function applyFilter(){
+    var v = currentValues();
+    updateKernel(v.sharpness);
+    Object.keys(media).forEach(function(key){
+      media[key].style.filter = state.comparing ? "none" : filterString(v);
+    });
+    outputs.contrast.textContent   = v.contrast + "%";
+    outputs.brightness.textContent = v.brightness + "%";
+    outputs.saturation.textContent = v.saturation + "%";
+    outputs.sharpness.textContent  = v.sharpness + "%";
+    updateTag();
+  }
+
+  function modeName(){
+    for (var i = 0; i < PRESETS.length; i++)
+      if (PRESETS[i].id === state.mode) return PRESETS[i].name;
+    return "Custom";
+  }
+
+  function updateTag(){
+    var sourceLabel = { demo:"Demo scene", camera:"Camera", image:"Uploaded photo", video:"Uploaded video" }[state.source];
+    if (state.comparing){
+      stageTag.textContent = "Original — " + sourceLabel;
+      stageTag.classList.add("original");
+    } else {
+      stageTag.textContent = sourceLabel + " · " + modeName();
+      stageTag.classList.remove("original");
+    }
+  }
+
+  /* ---------------- modes ---------------- */
+  var modesEl = $("modes");
+  PRESETS.forEach(function(preset){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mode-btn";
+    btn.textContent = preset.name;
+    btn.dataset.mode = preset.id;
+    btn.setAttribute("aria-pressed", preset.id === state.mode ? "true" : "false");
+    btn.addEventListener("click", function(){ setMode(preset.id); });
+    modesEl.appendChild(btn);
+  });
+
+  function setMode(id){
+    var preset = null;
+    PRESETS.forEach(function(p){ if (p.id === id) preset = p; });
+    if (!preset) return;
+    state.mode = id;
+    sliders.contrast.value   = preset.contrast;
+    sliders.brightness.value = preset.brightness;
+    sliders.saturation.value = preset.saturation;
+    sliders.sharpness.value  = preset.sharpness;
+    syncModeButtons();
+    applyFilter();
+  }
+
+  function syncModeButtons(){
+    modesEl.querySelectorAll(".mode-btn").forEach(function(btn){
+      btn.setAttribute("aria-pressed", btn.dataset.mode === state.mode ? "true" : "false");
+    });
+  }
+
+  Object.keys(sliders).forEach(function(key){
+    sliders[key].addEventListener("input", function(){
+      // Manual tuning = custom settings, unless it happens to match a preset.
+      var v = currentValues(), match = "custom";
+      PRESETS.forEach(function(p){
+        if (p.contrast === v.contrast && p.brightness === v.brightness &&
+            p.saturation === v.saturation && p.sharpness === v.sharpness) match = p.id;
+      });
+      state.mode = match;
+      syncModeButtons();
+      applyFilter();
+    });
+  });
+
+  $("reset-btn").addEventListener("click", function(){ setMode("normal"); });
+
+  /* ---------------- source switching ---------------- */
+  var srcButtons = { demo: $("src-demo"), camera: $("src-camera"), upload: $("src-upload") };
+
+  function showSource(source){
+    state.source = source;
+    Object.keys(media).forEach(function(key){
+      media[key].classList.toggle("active-media", key === source);
+    });
+    srcButtons.demo.setAttribute("aria-pressed", source === "demo" ? "true" : "false");
+    srcButtons.camera.setAttribute("aria-pressed", source === "camera" ? "true" : "false");
+    srcButtons.upload.setAttribute("aria-pressed",
+      (source === "image" || source === "video") ? "true" : "false");
+    if (source !== "video") media.video.pause();
+    applyFilter();
+  }
+
+  function showMessage(title, body){
+    stageMsg.innerHTML = "";
+    var strong = document.createElement("strong"); strong.textContent = title;
+    var span = document.createElement("span"); span.textContent = body;
+    stageMsg.appendChild(strong); stageMsg.appendChild(span);
+    stageMsg.classList.add("show");
+  }
+  function hideMessage(){ stageMsg.classList.remove("show"); }
+
+  srcButtons.demo.addEventListener("click", function(){
+    hideMessage();
+    showSource("demo");
+  });
+
+  /* ---------------- camera ---------------- */
+  var cameraDot = $("camera-dot"), cameraBtnText = $("camera-btn-text");
+
+  function setCameraUi(on){
+    cameraDot.classList.toggle("live", on);
+    cameraBtnText.textContent = on ? "Stop camera" : "Start camera";
+  }
+
+  function stopCamera(){
+    if (state.stream){
+      state.stream.getTracks().forEach(function(track){ track.stop(); });
+      state.stream = null;
+    }
+    media.camera.srcObject = null;
+    setCameraUi(false);
+  }
+
+  srcButtons.camera.addEventListener("click", function(){
+    if (state.stream){
+      stopCamera();
+      hideMessage();
+      showSource("demo");
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      showMessage("Camera not available here",
+        "This browser does not support camera access (it also needs HTTPS or localhost). The demo scene and photo upload still work.");
+      showSource("demo");
+      return;
+    }
+    cameraBtnText.textContent = "Starting…";
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false
+    }).then(function(stream){
+      state.stream = stream;
+      media.camera.srcObject = stream;
+      return media.camera.play();
+    }).then(function(){
+      hideMessage();
+      setCameraUi(true);
+      showSource("camera");
+    }).catch(function(err){
+      stopCamera();
+      var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+      showMessage(denied ? "Camera permission denied" : "Could not start the camera",
+        denied
+          ? "No problem — allow camera access in your browser settings if you want the live feed. Meanwhile the demo scene and photo upload work fully."
+          : "Something went wrong starting the camera. The demo scene and photo upload still work.");
+      showSource("demo");
+    });
+  });
+
+  /* ---------------- upload ---------------- */
+  var fileInput = $("file-input");
+  srcButtons.upload.addEventListener("click", function(){ fileInput.click(); });
+
+  fileInput.addEventListener("change", function(){
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+    state.objectUrl = URL.createObjectURL(file);
+    hideMessage();
+    if (file.type.indexOf("video/") === 0){
+      media.video.src = state.objectUrl;
+      showSource("video");
+      media.video.play().catch(function(){ /* controls remain available */ });
+    } else if (file.type.indexOf("image/") === 0){
+      media.image.src = state.objectUrl;
+      showSource("image");
+    } else {
+      showMessage("Unsupported file", "Please choose an image or a video file.");
+      showSource("demo");
+    }
+    fileInput.value = "";
+  });
+
+  /* ---------------- hold to compare ---------------- */
+  function setComparing(on){
+    state.comparing = on;
+    compareBtn.classList.toggle("holding", on);
+    compareBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    compareBtn.textContent = on ? "Showing original…" : "Hold to see original";
+    applyFilter();
+  }
+  compareBtn.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    compareBtn.setPointerCapture && e.pointerId !== undefined &&
+      compareBtn.setPointerCapture(e.pointerId);
+    setComparing(true);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(evt){
+    compareBtn.addEventListener(evt, function(){ if (state.comparing) setComparing(false); });
+  });
+  compareBtn.addEventListener("keydown", function(e){
+    if ((e.key === " " || e.key === "Enter") && !e.repeat){ e.preventDefault(); setComparing(true); }
+  });
+  compareBtn.addEventListener("keyup", function(e){
+    if (e.key === " " || e.key === "Enter") setComparing(false);
+  });
+  compareBtn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  /* ---------------- fullscreen ---------------- */
+  $("fullscreen-btn").addEventListener("click", function(){
+    if (document.fullscreenElement){
+      document.exitFullscreen && document.exitFullscreen();
+    } else if (document.documentElement.requestFullscreen){
+      document.documentElement.requestFullscreen().catch(function(){});
+    }
+  });
+
+  /* ---------------- init ---------------- */
+  drawDemoScene();
+  setMode(state.mode);       // Dense Fog preset on the demo scene, so the effect is visible at once
+  showSource("demo");
+})();
+</script>
+</body>
+</html>
