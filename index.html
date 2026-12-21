@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fog Vision — Vansh Kesar</title>
-<meta name="description" content="One tap fog enhancement camera. Real dehazing (dark channel prior) in your browser — makes foggy scenes clearer, does not see through fog.">
+<meta name="description" content="A one-tap fog enhancement camera. Real-time dehazing (Dark Channel Prior) in your browser — it reduces haze and restores clarity, but does not see through fog.">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
@@ -32,23 +32,23 @@
 <body>
 <header>
   <h1>Fog <span>Vision</span></h1>
-  <div class="tag">One tap · Dehaze</div>
+  <div class="tag">Real-Time Dehazing</div>
 </header>
 
 <div class="stage" id="stage">
-  <canvas class="gl" id="gl" width="720" height="960" aria-label="Fog enhanced view"></canvas>
+  <canvas class="gl" id="gl" width="720" height="960" aria-label="Fog-enhanced view"></canvas>
   <canvas class="src" id="demo" width="720" height="960" aria-hidden="true"></canvas>
   <video id="cam" autoplay playsinline muted aria-hidden="true"></video>
-  <div class="badge" id="badge">Demo · Foggy</div>
+  <div class="badge" id="badge">Demo · Original</div>
 </div>
 
 <div class="controls">
-  <button class="main" id="btn" type="button">Fog Hatao</button>
-  <button class="sub" id="uploadBtn" type="button">ya photo par try karo</button>
+  <button class="main" id="btn" type="button">Remove Fog</button>
+  <button class="sub" id="uploadBtn" type="button">Or try it on a photo</button>
   <input type="file" id="file" accept="image/*" hidden>
-  <p class="note" id="note">Ek tap — camera on hoga aur real dehazing lagega.<br>Fog ki dhund kam karta hai, fog ke paar nahi dikhata. Driving ke time use mat karo.</p>
+  <p class="note" id="note">One tap turns on the camera and applies real-time dehazing.<br>It reduces haze; it does not see through fog. Do not use while driving.</p>
 </div>
-<footer>Built by Vansh Kesar · Dark Channel Prior dehazing, phone par hi chalta hai</footer>
+<footer>Built by Vansh Kesar · Dark Channel Prior dehazing, processed entirely on your device</footer>
 
 <script>
 (function(){
@@ -331,25 +331,25 @@ document.addEventListener("visibilitychange",function(){
 });
 
 function apply(){
-  btn.textContent=cleared?"Original Dikhao":"Fog Hatao";
+  btn.textContent=cleared?"Show Original":"Remove Fog";
   btn.classList.toggle("cleared",cleared);
   badge.classList.toggle("on",cleared);
   var where=mode==="camera"?"Live camera":(mode==="photo"?"Photo":"Demo");
-  badge.textContent=where+(cleared?" · Dehazed":" · Foggy");
+  badge.textContent=where+(cleared?" · Haze Reduced":" · Original");
   renderOnce();
 }
 function startCamera(){
   if(camTried||stream) return;
   camTried=true;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    note.innerHTML="Is browser me camera nahi khul raha — demo/photo par dehazing dekh lo.<br>Fog ki dhund kam karta hai, fog ke paar nahi dikhata. Driving ke time use mat karo.";
+    note.innerHTML="The camera is unavailable in this browser. You can still view the dehazing effect on the demo or a photo.<br>It reduces haze; it does not see through fog. Do not use while driving.";
     return;
   }
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},
       width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false})
     .then(function(s){ stream=s; cam.srcObject=s; mode="camera"; ensureLoop(); apply(); })
     .catch(function(){
-      note.innerHTML="Camera allow nahi hua — demo par hi dehazing dikha raha hu. Camera ke liye page refresh karke Allow dabana.<br>Fog ki dhund kam karta hai, fog ke paar nahi dikhata. Driving ke time use mat karo.";
+      note.innerHTML="Camera access was not granted, so the dehazing effect is shown on the demo. To use the camera, please refresh the page and allow access.<br>It reduces haze; it does not see through fog. Do not use while driving.";
     });
 }
 btn.addEventListener("click",function(){

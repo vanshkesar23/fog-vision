@@ -1,6 +1,6 @@
 # Fog Vision
 
-One tap fog enhancement camera. Press **Fog Hatao** — the camera turns on and real dehazing runs on the live view. Press again to see the original. You can also try it on a photo.
+One tap fog enhancement camera. Press **Remove Fog** — the camera turns on and real dehazing runs on the live view. Press again to see the original. You can also try it on a photo.
 
 **Live:** https://vanshkesar23.github.io/fog-vision/
 
